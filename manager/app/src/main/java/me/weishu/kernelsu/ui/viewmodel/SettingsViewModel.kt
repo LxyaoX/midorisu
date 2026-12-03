@@ -82,6 +82,8 @@ class SettingsViewModel(
             val isKernelUmountEnabled = repo.isKernelUmountEnabled()
             val selinuxHideStatus = repo.getSelinuxHideStatus()
             val isSelinuxHideEnabled = repo.isSelinuxHideEnabled()
+            val mountHideStatus = repo.getMountHideStatus()
+            val isMountHideEnabled = repo.isMountHideEnabled()
             val selinuxStatus = withContext(Dispatchers.IO) { querySelinuxStatus() }
             val isSelinuxEnforcing = selinuxStatus == "Enforcing"
             val sulogStatus = repo.getSulogStatus()
@@ -151,6 +153,8 @@ class SettingsViewModel(
                     isKernelUmountEnabled = isKernelUmountEnabled,
                     selinuxHideStatus = selinuxHideStatus,
                     isSelinuxHideEnabled = isSelinuxHideEnabled,
+                    mountHideStatus = mountHideStatus,
+                    isMountHideEnabled = isMountHideEnabled,
                     selinuxStatus = selinuxStatus,
                     isSelinuxEnforcing = isSelinuxEnforcing,
                     sulogStatus = sulogStatus,
@@ -395,6 +399,23 @@ class SettingsViewModel(
                         Toast.makeText(ksuApp, ksuApp.getString(R.string.settings_selinux_hide_failed, status),
                             Toast.LENGTH_LONG).show()
                     }
+                }
+            }
+        }
+    }
+
+    fun setMountHideEnabled(enabled: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val status = repo.setMountHideEnabled(enabled)
+            repo.execKsudFeatureSave()
+            if (status == 0) {
+                _uiState.update { it.copy(isMountHideEnabled = enabled) }
+            } else {
+                // The kernel kept its previous state; show what it reports rather than the tap.
+                _uiState.update { it.copy(isMountHideEnabled = repo.isMountHideEnabled()) }
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(ksuApp, ksuApp.getString(R.string.settings_mount_hide_failed, status),
+                        Toast.LENGTH_LONG).show()
                 }
             }
         }

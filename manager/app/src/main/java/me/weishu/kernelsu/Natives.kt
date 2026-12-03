@@ -97,6 +97,16 @@ object Natives {
     external fun setSelinuxHideEnabled(enabled: Boolean): Int
 
     /**
+     * Mount hide filters module mount records from /proc mount views of isolated
+     * and app processes.
+     *  0: disabled
+     *  1: enabled
+     *  negative : error
+     */
+    external fun isMountHideEnabled(): Boolean
+    external fun setMountHideEnabled(enabled: Boolean): Int
+
+    /**
      * Avc spoof can be enabled/disabled.
      *  0: disabled
      *  1: enabled

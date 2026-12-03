@@ -104,7 +104,9 @@ int ksu_handle_umount(uid_t old_uid, uid_t new_uid)
     // also handle case 4 and 5
     bool is_zygote_child = is_zygote(current_cred());
     if (!is_zygote_child) {
-        pr_info("handle umount ignore non zygote child: %d\n", current->pid);
+        // isolated children in the app-zygote range now reach this path too, and
+        // they are spawned often enough that pr_info would flood the ring buffer
+        pr_debug("handle umount ignore non zygote child: %d\n", current->pid);
         return 0;
     }
     // umount the target mnt

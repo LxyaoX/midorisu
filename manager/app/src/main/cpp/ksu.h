@@ -58,6 +58,11 @@ int set_selinux_hide_enabled(bool enabled);
 
 bool is_selinux_hide_enabled();
 
+// Mount hide
+int set_mount_hide_enabled(bool enabled);
+
+bool is_mount_hide_enabled();
+
 // Avc spoof
 bool set_avc_spoof_enabled(bool enabled);
 
