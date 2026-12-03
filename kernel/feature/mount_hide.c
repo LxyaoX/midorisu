@@ -286,6 +286,18 @@ static bool ksu_should_hide_mount_for_current(void)
 }
 
 /*
+ * Resolve a show function the way the kernel stores it in proc_mounts::show.
+ * On pre-6.1 CFI kernels that slot holds the .cfi_jt thunk, not the body, so a
+ * plain symbol lookup would never match what the open path installed.
+ */
+static ksu_show_fn ksu_resolve_show(const char *name)
+{
+    void *fn = ksu_resolve_symbol_for_functable_hook(name);
+
+    return (ksu_show_fn)(fn ? fn : (void *)find_kernel_symbol_exact(name));
+}
+
+/*
  * Core filter. The original show renders the record into the seq buffer, then we
  * scan exactly those bytes and inspect the mount's real root; on a hit from
  * either we rewind m->count so the record leaves zero output (the seq iterator
@@ -346,7 +358,7 @@ static int __nocfi ksu_show_vfsstat(struct seq_file *m, struct vfsmount *mnt)
  * That swap is a plain store into the per-file kmalloc'd proc_mounts, not a
  * text patch.
  */
-static int __nocfi ksu_install_filter(struct file *file, ksu_show_fn filter)
+static int __nocfi ksu_install_filter(struct file *file, ksu_show_fn expect, ksu_show_fn filter)
 {
     struct seq_file *m = file->private_data;
     struct ksu_proc_mounts *p;
@@ -354,6 +366,13 @@ static int __nocfi ksu_install_filter(struct file *file, ksu_show_fn filter)
     if (!m || !m->private)
         return 0;
     p = (struct ksu_proc_mounts *)m->private;
+    /* The kernel wrote its own show into this slot at open time. A mismatch
+     * means struct proc_mounts moved: skip the swap instead of overwriting
+     * whatever now sits at ->show (root.dentry on a shifted layout). */
+    if (p->show != expect) {
+        pr_warn_once("mount_hide: proc_mounts layout mismatch, record kept\n");
+        return 0;
+    }
     p->show = filter;
     return 0;
 }
@@ -362,7 +381,7 @@ static int __nocfi ksu_mounts_open(struct inode *inode, struct file *file)
 {
     int ret = ksu_orig_mounts_open(inode, file);
     if (!ret && ksu_should_hide_mount_for_current())
-        ksu_install_filter(file, ksu_show_vfsmnt);
+        ksu_install_filter(file, ksu_orig_show_vfsmnt, ksu_show_vfsmnt);
     return ret;
 }
 
@@ -370,7 +389,7 @@ static int __nocfi ksu_mountinfo_open(struct inode *inode, struct file *file)
 {
     int ret = ksu_orig_mountinfo_open(inode, file);
     if (!ret && ksu_should_hide_mount_for_current())
-        ksu_install_filter(file, ksu_show_mountinfo);
+        ksu_install_filter(file, ksu_orig_show_mountinfo, ksu_show_mountinfo);
     return ret;
 }
 
@@ -378,7 +397,7 @@ static int __nocfi ksu_mountstats_open(struct inode *inode, struct file *file)
 {
     int ret = ksu_orig_mountstats_open(inode, file);
     if (!ret && ksu_should_hide_mount_for_current())
-        ksu_install_filter(file, ksu_show_vfsstat);
+        ksu_install_filter(file, ksu_orig_show_vfsstat, ksu_show_vfsstat);
     return ret;
 }
 
@@ -391,7 +410,7 @@ static int ksu_patch_open(struct file_operations *ops, ksu_proc_open_fn newfn, k
     int ret;
 
     *orig_out = *slot;
-    pr_info("mount_hide: %s.open: 0x%lx [%pSb]\n", name, (unsigned long)*slot, *slot);
+    pr_info("mount_hide: %s.open -> %ps\n", name, (void *)*slot);
     ret = ksu_patch_text(slot, &nf, sizeof(nf), KSU_PATCH_TEXT_FLUSH_DCACHE);
     if (ret) {
         pr_err("mount_hide: patch_text %s.open err: %d\n", name, ret);
@@ -413,9 +432,10 @@ static void ksu_unhook_one(ksu_proc_open_fn **slot, ksu_proc_open_fn *orig, cons
         pr_err("mount_hide: exit: patch_text %s err: %d\n", name, ret);
     *slot = NULL;
     /* *orig stays valid on purpose: a shim already past the restore, or a
-     * seq_file opened while hooked, may still call it. The unhook path issues a
-     * synchronize_rcu() once all three slots are restored, which drains those
-     * callers before teardown continues. */
+     * seq_file opened while hooked, may still call it. The synchronize_rcu() in
+     * ksu_mount_hide_unhook() only covers shims that are inside .open right
+     * now; it cannot reclaim an fd that already received a filter, so an rmmod
+     * with such fds open still leaves them pointing into this module. */
 }
 
 static void ksu_mount_hide_unhook(void)
@@ -445,10 +465,10 @@ static int ksu_mount_hide_enable(void)
 
     pr_info("mount_hide: init mount hide\n");
 
-    ksu_orig_show_vfsmnt = (ksu_show_fn)find_kernel_symbol_exact("show_vfsmnt");
-    ksu_orig_show_mountinfo = (ksu_show_fn)find_kernel_symbol_exact("show_mountinfo");
+    ksu_orig_show_vfsmnt = ksu_resolve_show("show_vfsmnt");
+    ksu_orig_show_mountinfo = ksu_resolve_show("show_mountinfo");
     /* NOTE: the mountstats show symbol is show_vfsstat, NOT show_mountstats */
-    ksu_orig_show_vfsstat = (ksu_show_fn)find_kernel_symbol_exact("show_vfsstat");
+    ksu_orig_show_vfsstat = ksu_resolve_show("show_vfsstat");
     if (!ksu_orig_show_vfsmnt || !ksu_orig_show_mountinfo || !ksu_orig_show_vfsstat) {
         pr_err("mount_hide: show fns unresolved (vfsmnt=%d mountinfo=%d vfsstat=%d), refusing partial hook\n",
                !!ksu_orig_show_vfsmnt, !!ksu_orig_show_mountinfo, !!ksu_orig_show_vfsstat);
@@ -494,7 +514,10 @@ static void ksu_mount_hide_disable(void)
 
 static int mount_hide_feature_get(u64 *value)
 {
-    *value = ksu_mount_hide_enabled ? 1 : 0;
+    /* Report what the kernel actually does. enabled without a live hook
+     * filters nothing, and a 1 here would be a state the manager renders as
+     * protected while the records are still there. */
+    *value = (ksu_mount_hide_enabled && ksu_mount_hide_running) ? 1 : 0;
     return 0;
 }
 
@@ -505,12 +528,14 @@ static int mount_hide_feature_set(u64 value)
 
     pr_info("mount_hide: set to %d\n", enable);
     mutex_lock(&ksu_mount_hide_mutex);
-    ksu_mount_hide_enabled = enable;
     if (enable && !ksu_mount_hide_running) {
         ret = ksu_mount_hide_enable();
-        if (!ret)
-            ksu_mount_hide_running = true;
+        if (ret)
+            goto out; /* keep the previous state rather than claim a hook */
+        ksu_mount_hide_running = true;
     }
+    ksu_mount_hide_enabled = enable;
+out:
     /* Disabling keeps the .open hooks installed: the filter is gated on
      * ksu_mount_hide_enabled, so every open becomes a pure pass-through and no
      * repeated rodata patching is needed. The hooks are torn down at exit. */
@@ -542,6 +567,9 @@ void __init ksu_mount_hide_init(void)
 void __exit ksu_mount_hide_exit(void)
 {
     mutex_lock(&ksu_mount_hide_mutex);
+    /* Stop installing filters before the slots go back: an open that raced
+     * past the restore would otherwise keep a pointer into this module. */
+    ksu_mount_hide_enabled = false;
     if (ksu_mount_hide_running) {
         ksu_mount_hide_disable();
         ksu_mount_hide_running = false;

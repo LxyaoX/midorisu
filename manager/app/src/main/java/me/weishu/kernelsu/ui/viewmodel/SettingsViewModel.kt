@@ -408,20 +408,14 @@ class SettingsViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val status = repo.setMountHideEnabled(enabled)
             repo.execKsudFeatureSave()
-            _uiState.update { it.copy(isMountHideEnabled = enabled) }
-            when (status) {
-                0 -> {}
-                -OsConstants.EAGAIN -> {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(ksuApp, R.string.settings_mount_hide_reboot_required,
-                            Toast.LENGTH_LONG).show()
-                    }
-                }
-                else -> {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(ksuApp, ksuApp.getString(R.string.settings_mount_hide_failed, status),
-                            Toast.LENGTH_LONG).show()
-                    }
+            if (status == 0) {
+                _uiState.update { it.copy(isMountHideEnabled = enabled) }
+            } else {
+                // The kernel kept its previous state; show what it reports rather than the tap.
+                _uiState.update { it.copy(isMountHideEnabled = repo.isMountHideEnabled()) }
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(ksuApp, ksuApp.getString(R.string.settings_mount_hide_failed, status),
+                        Toast.LENGTH_LONG).show()
                 }
             }
         }
