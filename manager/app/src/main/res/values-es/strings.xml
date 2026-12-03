@@ -229,6 +229,9 @@
     <string name="settings_selinux_hide_summary">Impide que las aplicaciones detecten modificaciones de SELinux</string>
     <string name="settings_selinux_hide_reboot_required">Reinicia para aplicar</string>
     <string name="settings_selinux_hide_failed">Error: %d</string>
+    <string name="settings_mount_hide">Ocultar montajes sospechosos</string>
+    <string name="settings_mount_hide_summary">Filtra los registros de montaje de KernelSU y de los módulos de las vistas /proc de los procesos aislados y de las aplicaciones.</string>
+    <string name="settings_mount_hide_failed">Error: %d</string>
     <string name="settings_sulog">Registro de SU</string>
     <string name="settings_sulog_summary">Registra los eventos relacionados con root en los archivos sulog de KernelSU</string>
     <string name="feature_status_unsupported_summary">El kernel no admite esta función</string>

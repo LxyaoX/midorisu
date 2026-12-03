@@ -68,7 +68,7 @@
  * View of the kernel's `struct proc_mounts` (fs/mount.h, private header).
  *
  * Only ns/root/show are touched, and their order and types are stable across
- * every GKI target of this fork (5.10 - 6.12). The struct is never allocated
+ * every GKI target of this fork (5.10 - 6.18). The struct is never allocated
  * here and never indexed past ->show. The tail is omitted on purpose: it embeds
  * `struct mount` by value, which is __randomize_layout and kernel-private.
  */
@@ -121,9 +121,7 @@ static bool ksu_region_contains(const char *hay, size_t hlen, const char *needle
 {
     size_t i, j;
 
-    if (!nlen)
-        return true;
-    if (!hay || nlen > hlen)
+    if (!hay || !nlen || nlen > hlen)
         return false;
     for (i = 0; i + nlen <= hlen; i++) {
         for (j = 0; j < nlen; j++) {
@@ -311,13 +309,20 @@ static ksu_show_fn ksu_resolve_show(const char *name)
  *
  * Reached through the seq iterator's function pointer and calling the original
  * through a raw pointer -> __nocfi.
+ *
+ * Re-checking ksu_mount_hide_enabled here, rather than only at open time, makes
+ * a disable take effect on file descriptors that are already open. The reverse
+ * window is not closable: a descriptor opened while disabled keeps the kernel's
+ * own show and never filters, so a reader that wants a clean differential can
+ * hold one across a toggle. Nothing short of rejecting reads on installed
+ * filters would close it, which costs more than the probe is worth.
  */
 static int __nocfi ksu_filter_show(struct seq_file *m, struct vfsmount *mnt, ksu_show_fn orig)
 {
     size_t start;
     int ret;
 
-    if (!m)
+    if (!m || !ksu_mount_hide_enabled)
         return orig(m, mnt);
 
     start = m->count;

@@ -168,6 +168,9 @@
     <string name="settings_selinux_hide_summary">Ngăn chặn các ứng dụng phát hiện các thay đổi của SELinux.</string>
     <string name="settings_selinux_hide_reboot_required">Khởi động lại để có hiệu lực!</string>
     <string name="settings_selinux_hide_failed">Lỗi: %d</string>
+    <string name="settings_mount_hide">Ẩn các điểm gắn kết đáng ngờ</string>
+    <string name="settings_mount_hide_summary">Lọc các bản ghi gắn kết của KernelSU và mô-đun khỏi chế độ xem /proc của tiến trình cô lập và tiến trình ứng dụng.</string>
+    <string name="settings_mount_hide_failed">Lỗi: %d</string>
     <string name="settings_avc_spoof">Giả mạo nhật ký AVC</string>
     <string name="settings_avc_spoof_summary">Khắc phục lỗi rò rỉ ngữ cảnh SELinux do từ chối AVC trong nhật ký.</string>
     <string name="processing">Đang xử lý…</string>

@@ -375,6 +375,9 @@
     <string name="settings_selinux_hide_summary">阻止應用檢測 SELinux 修改</string>
     <string name="settings_selinux_hide_reboot_required">重啟生效</string>
     <string name="settings_selinux_hide_failed">錯誤： %d</string>
+    <string name="settings_mount_hide">隱藏可疑掛載</string>
+    <string name="settings_mount_hide_summary">從隔離程序與應用程式的 /proc 掛載視圖中過濾掉 KernelSU 與模組的掛載記錄。</string>
+    <string name="settings_mount_hide_failed">錯誤：%d</string>
     <string name="settings_selinux_enforcing">SELinux 模式切換</string>
     <string name="menu_sort">排序</string>
     <string name="sort_by_name">應用名</string>

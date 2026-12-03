@@ -342,7 +342,6 @@
     <string name="settings_selinux_hide_failed">Error: %d</string>
     <string name="settings_mount_hide">Hide suspicious mounts</string>
     <string name="settings_mount_hide_summary">Filter KernelSU and module mount records out of the /proc mount views of isolated and app processes.</string>
-    <string name="settings_mount_hide_reboot_required">Reboot to take effect</string>
     <string name="settings_mount_hide_failed">Error: %d</string>
     <string name="settings_selinux_enforcing">SELinux mode switch</string>
     <string name="settings_sulog">SU Log</string>

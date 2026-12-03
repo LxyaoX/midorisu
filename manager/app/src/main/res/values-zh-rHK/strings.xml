@@ -195,6 +195,9 @@
     <string name="settings_selinux_hide_summary">防止 App 偵測 SELinux 修改</string>
     <string name="settings_selinux_hide_reboot_required">重新啟動後生效</string>
     <string name="settings_selinux_hide_failed">錯誤：%d</string>
+    <string name="settings_mount_hide">隱藏可疑掛載</string>
+    <string name="settings_mount_hide_summary">從隔離程序與應用程式的 /proc 掛載視圖中過濾掉 KernelSU 與模組的掛載記錄。</string>
+    <string name="settings_mount_hide_failed">錯誤：%d</string>
     <string name="settings_sulog">SU Log</string>
     <string name="settings_sulog_summary">將 Root 相關活動記錄至 KernelSU sulog 檔案</string>
     <string name="feature_status_unsupported_summary">核心不支援此功能</string>
