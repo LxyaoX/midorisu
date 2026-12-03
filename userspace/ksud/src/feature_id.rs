@@ -14,17 +14,20 @@ pub enum FeatureId {
     SelinuxHide = 4,
     // 5 was webview_zygote_umount (v3.3.0), keep it unused so stale configs don't apply
     ShellSuAdbOnly = 6,
+    // Fork-local ids start at 16; keep in sync with uapi/feature.h.
+    MountHide = 16,
     AvcSpoof = 10003,
 }
 
 impl FeatureId {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::SuCompat,
         Self::KernelUmount,
         Self::Sulog,
         Self::AdbRoot,
         Self::SelinuxHide,
         Self::ShellSuAdbOnly,
+        Self::MountHide,
         Self::AvcSpoof,
     ];
 
@@ -36,6 +39,7 @@ impl FeatureId {
             3 => Some(Self::AdbRoot),
             4 => Some(Self::SelinuxHide),
             6 => Some(Self::ShellSuAdbOnly),
+            16 => Some(Self::MountHide),
             10003 => Some(Self::AvcSpoof),
             _ => None,
         }
@@ -49,6 +53,7 @@ impl FeatureId {
             Self::AdbRoot => "adb_root",
             Self::SelinuxHide => "selinux_hide",
             Self::ShellSuAdbOnly => "shell_su_adb_only",
+            Self::MountHide => "mount_hide",
             Self::AvcSpoof => "avc_spoof",
         }
     }
@@ -71,6 +76,9 @@ impl FeatureId {
             Self::ShellSuAdbOnly => {
                 "Shell SU ADB Only - when shell is granted root, additionally require the process to be spawned by adbd or a KernelSU root process (ksu domain)"
             }
+            Self::MountHide => {
+                "Mount Hide - filter module mount records from the /proc mount views of isolated and app processes"
+            }
             Self::AvcSpoof => {
                 "AVC Spoof - fix selinux context leak due to avc denial"
             }
@@ -86,6 +94,7 @@ pub fn parse_feature_id(name: &str) -> Result<FeatureId> {
         "adb_root" | "3" => Ok(FeatureId::AdbRoot),
         "selinux_hide" | "4" => Ok(FeatureId::SelinuxHide),
         "shell_su_adb_only" | "6" => Ok(FeatureId::ShellSuAdbOnly),
+        "mount_hide" | "16" => Ok(FeatureId::MountHide),
         "avc_spoof" | "10003" => Ok(FeatureId::AvcSpoof),
         _ => bail!("Unknown feature: {name}"),
     }
